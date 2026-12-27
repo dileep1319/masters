@@ -28,6 +28,16 @@ footer{color:var(--mute);margin:32px 0;font-size:13px}
 .days.hot{background:linear-gradient(transparent 8px,#ffd60a 8px,#ffd60a 30px,transparent 30px);align-self:flex-start}.days.hot small{color:#000}
 [hidden]{display:none!important}summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}footer summary{color:#000}
 article.check{align-items:center;padding:6px 0}.check label{flex:1;display:flex;align-items:center;gap:14px;margin:0;font-size:16px;cursor:pointer}.check label>input{width:20px;height:20px;flex:none;accent-color:#d00000}.check label>span{width:auto;font-size:16px}
+article,article.check{border:0;padding:0;margin:0 0 30px;gap:0}article.check{margin-bottom:6px}
+.side,.days{width:68px;flex:none;align-self:stretch}.side a{margin:0;font-size:13px;font-weight:600;text-decoration:none;display:inline-block;padding:2px 0}
+article>details.body{flex:1;min-width:0;border-left:4px solid #d00000;padding-left:16px}
+article:not(.check)>.days{width:68px}
+summary .sub{font-size:13px;line-height:1.5}summary .first{font-weight:600;margin-top:4px}
+details:not([open]) summary .sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+nav,input,select{border-color:#000}
+.stats{display:flex;flex-wrap:wrap;gap:20px 36px;margin:12px 0 32px}.stats b{display:block;font-size:2rem;font-weight:300;line-height:1.2}.stats span{font-size:12px}
+h3{font-size:1.1rem;margin:28px 0 14px}article>div.body{flex:1;min-width:0;border-left:4px solid #d00000;padding-left:16px}
+.body select{display:block;width:auto;padding:4px 0;font-size:13px}.body>button{margin-right:18px}
 </style></head><body><main>
 <h1>Masters 2027</h1><nav id="nav"></nav>
 <div class="bar"><input id="q" type="search" placeholder="Search this section" aria-label="Search"><select id="f" aria-label="Filter by status"></select><button class="primary" id="add">Add</button></div>
@@ -46,13 +56,14 @@ tasks:['To-do and notes',['title','status','notes']],
 links:['Search sites',['title','country','link','notes']]};
 const NAMES={title:'Name',link:'Official link',link2:'Funding link',date:'Date'};
 const KEY='masters2027',$=id=>document.getElementById(id);
-let data=SEED,tab='deadlines',canSave=true;
+let data=SEED,tab='dashboard',canSave=true;
 const valid=d=>d&&Object.keys(TABS).every(k=>Array.isArray(d[k]));
 try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);if(!valid(d))throw 1;data=d}}catch(e){canSave=false}
 function save(){try{if(!canSave)throw 1;localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('Could not save in this browser. Download a backup now to keep your changes.')}}
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 function render(){
-$('nav').replaceChildren(...Object.entries(TABS).map(([k,v])=>{const b=el('button',v[0]);if(k==tab)b.setAttribute('aria-current','page');b.onclick=()=>{tab=k;$('q').value=$('f').value='';render()};return b}));
+$('nav').replaceChildren(...[['dashboard',['Dashboard']],...Object.entries(TABS)].map(([k,v])=>{const b=el('button',v[0]);if(k==tab)b.setAttribute('aria-current','page');b.onclick=()=>{tab=k;$('q').value=$('f').value='';render()};return b}));
+$('add').hidden=tab=='dashboard';if(tab=='dashboard')return dashboard();
 const q=$('q').value.toLowerCase(),f=$('f').value;
 let rows=data[tab].filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)&&(!f||r.status==f));
 const today=new Date().setHours(0,0,0,0),left=r=>r.date?Math.round((new Date(r.date+'T00:00')-today)/864e5):9999;
@@ -66,11 +77,27 @@ if(simple){const a=el('article',null,'check'),l=el('label'),c=el('input');c.type
 if(r.added){const x=el('button','×');x.setAttribute('aria-label','Remove '+r.title);x.onclick=()=>{if(confirm('Remove '+r.title+'?')){data.docs.splice(data.docs.indexOf(r),1);save();render()}};a.append(x)}return a}
 const a=el('article');
 if(tab=='deadlines'){const n=left(r),d=el('div',n==9999?'?':n<0?'–':n,'days'+(n>=0&&n<=14?' hot':''));d.append(el('small',n<0?'passed':n==1?'day left':'days left'));a.append(d)}
-const b=el('details'),s=el('summary'),h=el('h2',r.title);if(r.status&&r.status!=ST[0])h.append(el('span',r.status,'tag'));s.append(h);
-const sub=tab=='deadlines'?(r.date?new Date(r.date+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''):r.country;if(sub)s.append(el('p',sub));b.append(s);
-TABS[tab][1].forEach(k=>{if(r[k]&&!['title','status','link','link2','date','country'].includes(k))b.append(el('p',r[k]))});
-['link','link2'].forEach(k=>{if(/^https?:\/\//i.test(r[k]||'')){const l=el('a',k=='link'?'Official page':'Funding page');l.href=r[k];l.target='_blank';l.rel='noopener';b.append(l)}});
+const b=el('details',null,'body'),s=el('summary'),h=el('h2',r.title);if(r.status&&r.status!=ST[0])h.append(el('span',r.status,'tag'));s.append(h);
+const ok=u=>/^https?:\/\//i.test(u||'');
+const top={scholarships:['country','funding','deadline'],universities:['country','programme','funding'],links:['country','notes'],deadlines:['date'],tasks:['notes']}[tab];
+top.forEach((k,i)=>{if(!r[k])return;const v=k=='date'?new Date(r[k]+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):r[k];s.append(el('p',v,i?'sub':'sub first'))});b.append(s);
+TABS[tab][1].forEach(k=>{if(r[k]&&![...top,'title','status','link','link2'].includes(k))b.append(el('p',r[k]))});
+if(ok(r.link2)){const l=el('a','Funding page');l.href=r.link2;l.target='_blank';l.rel='noopener';b.append(l)}
+if(tab!='deadlines'&&tab!='tasks'){const side=el('div',null,'side');if(ok(r.link)){const l=el('a','Visit ↗');l.href=r.link;l.target='_blank';l.rel='noopener';l.setAttribute('aria-label','Official site of '+r.title);side.append(l)}a.append(side)}
+else if(ok(r.link)){const l=el('a','Official page');l.href=r.link;l.target='_blank';l.rel='noopener';b.append(l)}
+if(tab=='scholarships'||tab=='universities')b.append(picker(r));
 const e=el('button','Edit');e.onclick=()=>edit(r);b.append(e);a.append(b);return a}))}
+function picker(r){const s=el('select');s.setAttribute('aria-label','Status of '+r.title);ST.forEach(x=>s.append(el('option',x)));s.value=r.status||ST[0];s.onchange=()=>{r.status=s.value;save();render()};return s}
+function dashboard(){
+$('q').hidden=$('f').hidden=true;$('hint').textContent=canSave?'':'Saved data could not be read, so changes will not be saved.';
+const all=[...data.scholarships.map(r=>[r,'Scholarship']),...data.universities.map(r=>[r,'University'])],by=s=>all.filter(x=>x[0].status==s);
+const stats=el('div',null,'stats');
+[[by('Applied').length,'Applied'],[by('In progress').length,'In progress'],[by('Shortlisted').length,'Shortlisted'],[data.docs.filter(d=>d.have).length+'/'+data.docs.length,'Documents ready']].forEach(([n,t])=>{const d=el('div');d.append(el('b',n),el('span',t));stats.append(d)});
+const out=[stats];
+['Applied','In progress','Shortlisted','Done'].forEach(s=>{const items=by(s);if(s!='Applied'&&!items.length)return;out.push(el('h3',s));
+if(!items.length)out.push(el('p','Nothing applied yet. Open a scholarship or university and set its status to Applied.'));
+items.forEach(([r,type])=>{const a=el('article'),b=el('div',null,'body');b.append(el('h2',r.title),el('p',type+', '+(r.country||'')),picker(r));a.append(b);out.push(a)})});
+$('list').replaceChildren(...out)}
 function edit(r){
 const F=$('form');F.replaceChildren();const inputs={};
 (tab=='docs'?['title']:TABS[tab][1]).forEach(k=>{const l=el('label',NAMES[k]||k[0].toUpperCase()+k.slice(1));
